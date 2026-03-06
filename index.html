@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Alice in Puzzleland - Awakening Edition</title>
+    <style>
+        :root {
+            --alice-blue: #a0d8ef;
+            --heart-red: #e63946;
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --text-dark: #2b2d42;
+            --hint-gold: #ffcc00;
+            --mission-glow: #ffffff;
+            --gift-pink: #ff69b4;
+            --retry-blue: #4facfe;
+            --clear-gold: #ffd700;
+            
+            /* ミルキー・パレット */
+            --p-color-1: #ffcdd2;
+            --p-color-2: #bbdefb;
+            --p-color-3: #c8e6c9;
+            --p-color-4: #fff9c4;
+            --p-color-5: #e1bee7;
+            --p-color-6: #ffe0b2;
+            --p-color-7: #b2ebf2;
+
+            --bg-top: #ffd700;
+            --bg-bottom: #a0d8ef;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'serif', 'Hiragino Mincho ProN', 'MS PMincho', serif;
+            color: var(--text-dark);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            touch-action: none;
+            overflow: hidden;
+            height: 100vh;
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+            transition: background 3s ease;
+        }
+
+        /* 演出用のホワイトアウトレイヤー */
+        #white-out {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: white;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 20000;
+            transition: opacity 2s ease;
+        }
+
+        .confetti {
+            position: fixed;
+            top: -20px;
+            user-select: none;
+            pointer-events: none;
+            z-index: 10001;
+            animation: fall linear forwards;
+        }
+        @keyframes fall {
+            to { transform: translateY(110vh) rotate(360deg); }
+        }
+
+        .balloon {
+            position: fixed;
+            bottom: -50px;
+            font-size: 2rem;
+            pointer-events: none;
+            z-index: 0;
+            animation: rise linear forwards;
+        }
+        @keyframes rise {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-120vh) rotate(20deg); opacity: 0; }
+        }
+
+        #game-screen {
+            width: 100%;
+            max-width: 500px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            box-sizing: border-box;
+            visibility: hidden;
+            position: relative;
+            z-index: 1;
+        }
+
+        #dialogue-area {
+            background: var(--panel-bg);
+            margin-bottom: 30px;
+            padding: 12px;
+            border-radius: 12px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            border: 3px solid #888;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+
+        .speaker-emoji { font-size: 2.2rem; margin-right: 12px; flex-shrink: 0; background: #fff; border-radius: 50%; width: 50px; height: 50px; display: flex; justify-content: center; align-items: center; border: 2px solid #ccc; }
+        .quote-text { font-style: normal; font-size: 0.85rem; flex: 1; line-height: 1.4; font-weight: bold; }
+
+        header {
+            background: var(--panel-bg);
+            padding: 10px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            margin-bottom: 8px;
+        }
+
+        .header-top { display: flex; justify-content: space-between; align-items: center; }
+
+        #hint-btn {
+            background: var(--hint-gold);
+            border: 2px solid #b8860b;
+            border-radius: 10px;
+            padding: 6px 12px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        #timer-container {
+            width: 100%;
+            height: 24px;
+            background: #333;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            border: 2px solid #fff;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #timer-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+            transition: width 0.1s linear;
+        }
+
+        #timer-text-overlay {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            line-height: 24px;
+            z-index: 2;
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            background: rgba(255,255,255,0.3);
+            backdrop-filter: blur(2px);
+            padding: 6px;
+            border-radius: 10px;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+        }
+
+        .tile {
+            background: white;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 26px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.2s, background-color 0.2s;
+            position: relative;
+            box-shadow: 0 2px 0 rgba(0,0,0,0.05);
+            border: 2px solid transparent;
+        }
+
+        .tile.selected { transform: scale(1.1); outline: 3px solid var(--hint-gold); z-index: 20; }
+        
+        .tile.target-focus {
+            z-index: 5;
+            box-shadow: 0 0 12px var(--mission-glow), inset 0 0 8px var(--mission-glow);
+            border: 3px solid var(--mission-glow) !important;
+        }
+
+        .tile.hint-highlight {
+            animation: hintPulse 0.5s infinite alternate, hintShake 0.5s infinite;
+            z-index: 30;
+            border: 3px solid var(--hint-gold) !important;
+        }
+
+        @keyframes hintPulse { from { box-shadow: 0 0 5px var(--hint-gold); } to { box-shadow: 0 0 20px var(--hint-gold); } }
+        @keyframes hintShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+
+        .tile.gift-panel { background: #fff0f5 !important; border: 2px solid var(--gift-pink); }
+        .tile.eliminating { animation: pop 0.3s forwards; pointer-events: none; }
+        @keyframes pop { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
+
+        #shuffle-notice {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 1.5rem;
+            z-index: 100;
+            pointer-events: none;
+            display: none;
+            box-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        #story-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #story-content-wrapper {
+            position: relative;
+            z-index: 10010;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .btn-start {
+            background: var(--heart-red);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 6px 0 #9d252f;
+            min-width: 250px;
+        }
+
+        .btn-retry {
+            background: var(--retry-blue);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 6px 0 #3a8ccb;
+            min-width: 250px;
+            display: none;
+        }
+
+        .mission-item {
+            background: #fff;
+            padding: 4px 10px;
+            border-radius: 15px;
+            border: 2px solid #ccc;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: var(--text-dark);
+            position: relative;
+        }
+
+        .mission-item.active-target { border-color: var(--mission-glow); background-color: #e0fff9; box-shadow: 0 0 10px var(--mission-glow); }
+        .last-badge { position: absolute; top: -10px; right: -10px; background: var(--heart-red); color: white; font-size: 10px; padding: 2px 5px; border-radius: 5px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="white-out"></div>
+
+<div id="game-screen">
+    <header>
+        <div class="header-top">
+            <button id="hint-btn">💡 ヒント (3)</button>
+            <div style="text-align:center">
+                <div id="stage-num-label" style="font-size:12px; opacity:0.7">Stage 1</div>
+                <div id="stage-name" class="stage-title" style="font-weight:bold">...</div>
+            </div>
+            <div style="font-weight:bold">Score: <span id="score-num">0</span></div>
+        </div>
+        <div id="mission-list" style="display:flex; justify-content:center; gap:12px; margin-top:10px; flex-wrap: wrap;"></div>
+    </header>
+
+    <div id="timer-container">
+        <div id="timer-text-overlay"><span id="time-left-val">60</span>s</div>
+        <div id="timer-bar"></div>
+    </div>
+
+    <div style="position: relative;">
+        <div id="board"></div>
+        <div id="shuffle-notice">🪄 シャッフル！</div>
+    </div>
+
+	<div id="dialogue-area">
+        <div class="speaker-emoji" id="speaker-emoji">👱🏻‍♀️</div>
+        <div class="quote-text" id="quote-text">...</div>
+    </div>
+</div>
+
+<div id="story-overlay">
+    <div id="story-content-wrapper">
+        <div id="story-icon" style="font-size:5rem; margin-bottom: 10px;">🍄</div>
+        <h1 id="story-title" style="margin: 0 0 10px 0;">不思議の国のアリス</h1>
+        <p id="story-text" style="font-size: 1.1rem; line-height: 1.6; max-width: 450px; min-height: 60px; margin: 0; white-space: pre-wrap;"></p>
+        <div id="instruction-text"></div>
+        <button id="main-action-btn" class="btn-start">ゲームを始める</button>
+        <button id="retry-btn" class="btn-retry">このステージをやり直す</button>
+    </div>
+</div>
+
+<script>
+    const COLOR_PALETTE = ['var(--p-color-1)', 'var(--p-color-2)', 'var(--p-color-3)', 'var(--p-color-4)', 'var(--p-color-5)', 'var(--p-color-6)', 'var(--p-color-7)'];
+    const BG_TIME_COLORS = [
+        { top: "#ffd700", bottom: "#a0d8ef" }, { top: "#ffed4a", bottom: "#a5e1f5" },
+        { top: "#ffdf5e", bottom: "#ade4f7" }, { top: "#ffcc66", bottom: "#bce9f9" },
+        { top: "#ff9966", bottom: "#ccefff" }, { top: "#ff7f50", bottom: "#d6f2ff" },
+        { top: "#ff6347", bottom: "#87ceeb" }, { top: "#ff4500", bottom: "#4682b4" },
+        { top: "#db7093", bottom: "#2f4f4f" }, { top: "#4b0082", bottom: "#191970" }
+    ];
+
+    const STAGES = [
+        { 
+            name: "黄金の昼下がり", symbol: "👱🏻‍♀️", panels: ['👱🏻‍♀️', '🌸', '📖', '🌳', '🦋', '🐈', '🐇'], 
+            startText: "「なんて退屈な午後かしら。絵のない本なんて、何の役にも立たないわ。」", 
+            clearText: "あら、服を着たウサギが走っていくわ！追いかけなきゃ！", 
+            quotes: [
+                { s: "👱🏻‍♀️", t: "「お姉さまの本には、絵も会話もないのね。」" },
+                { s: "🐈", t: "「ゴロゴロ...日向ぼっこは最高だね。」" },
+                { s: "🐇", t: "「大変だ、大変だ！遅刻しちゃうぞ！」" },
+                { s: "👱🏻‍♀️", t: "「あんなに急いでどこへ行くのかしら？」" },
+                { s: "🦋", t: "「ひらひら、今日はいい天気だね。」" },
+                { s: "🌸", t: "「アリス、私たちのお話を聞いてちょうだい。」" },
+                { s: "📖", t: "（難しそうな歴史の本だ。絵は一枚もない。）" },
+                { s: "🌳", t: "（そよ風が木の葉を揺らしている...）" },
+                { s: "👱🏻‍♀️", t: "「なんだか、とっても眠たくなってきちゃった。」" },
+                { s: "🐇", t: "「おっと、チョッキの時計を見なくっちゃ！」" }
+            ] 
+        },
+        { 
+            name: "ウサギの穴へ落下", symbol: "🕳️", panels: ['🕳️', '🕰️', '📚', '🗺️', '🚪', '🗝️', '🐇'], 
+            startText: "アリスは深い穴を落ちていきます。周りには不思議なものがたくさん浮いています。", 
+            clearText: "やっと地面に着いたわ。小さな鍵を見つけたけれど、どこに使うのかしら？", 
+            quotes: [
+                { s: "👱🏻‍♀️", t: "「いつまで落ちるのかしら。地球を突き抜けちゃう？」" },
+                { s: "🕰️", t: "（カチカチ...時間は止まらないよ。）" },
+                { s: "🕳️", t: "（どこまでも続く深い、暗い穴...）" },
+                { s: "🗺️", t: "（見たこともない国の地図が飾ってあるわ。）" },
+                { s: "📚", t: "（本棚がたくさん見えるわ。）" },
+                { s: "🐇", t: "「耳を立てろ、ひげを振れ！急ぐんだ！」" },
+                { s: "🗝️", t: "（きらりと光る小さな金の鍵...）" },
+                { s: "🚪", t: "「私は小さすぎて、あなたを通せないわ。」" },
+                { s: "👱🏻‍♀️", t: "「あのお庭に入りたいのに、体が大きすぎるわ。」" },
+                { s: "🕰️", t: "「落っこちている間に、お昼寝でもしたら？」" }
+            ] 
+        },
+        { 
+            name: "涙の池", symbol: "💧", panels: ['💧', '🐭', '🦆', '🐤', '🫙', '🧤', '🛶'], 
+            startText: "体が縮んだり大きくなったり、どうなってるの！？泣きすぎて部屋が涙の池になっちゃった！動物たちと一緒に岸を目指しましょう。", 
+            clearText: "ふぅ、なんとか岸にたどり着いたわ。みんなびしょ濡れね。", 
+            quotes: [
+                { s: "🐭", t: "「そんなにバシャバシャしないでくれ！」" },
+                { s: "👱🏻‍♀️", t: "「ごめんなさい！フランス語ならわかるかしら？」" },
+                { s: "🦆", t: "「クワッ！もっとスマートに泳げないのか？」" },
+                { s: "💧", t: "（しょっぱい、巨大な涙の池...）" },
+                { s: "🐤", t: "「ピヨピヨ、溺れちゃうよ！」" },
+                { s: "🫙", t: "「私を飲んで、って書いてあるわ。」" },
+                { s: "🐭", t: "「猫の話はしないでくれ。大嫌いなんだ！」" },
+                { s: "🧤", t: "（ウサギさんが落とした白い手袋だわ。）" },
+                { s: "👱🏻‍♀️", t: "「私は一体、だれになっちゃったの？」" },
+                { s: "🛶", t: "（流木に乗って、なんとか岸へ進おう。）" }
+            ] 
+        },
+        { 
+            name: "白ウサギの家", symbol: "🏠", panels: ['🏠', '🧤', '🍼', '👞', '🥕', '🪟', '🍰'], 
+            startText: "ウサギさんの家でケーキを食べたら、腕も足も窓から突き出すほど大きくなっちゃった！", 
+            clearText: "魔法のクッキーでなんとか元の大きさに戻れたわ。", 
+            quotes: [
+                { s: "🐇", t: "「メアリー・アン！私の手袋はどこだ！」" },
+                { s: "👱🏻‍♀️", t: "「わっ、どんどん体が大きくなっていく！」" },
+                { s: "🏠", t: "（みしみし...家が壊れそうだ！）" },
+                { s: "🍰", t: "「小さなケーキ。これを食べれば縮めるかしら？」" },
+                { s: "🥕", t: "「庭のニンジンを投げつけてやる！」" },
+                { s: "🪟", t: "「窓から足が飛び出しちゃったわ！」" },
+                { s: "🍼", t: "「飲みかけの瓶。不思議な味がする。」" },
+                { s: "👞", t: "「煙突を蹴っ飛ばしたのはだれだ！」" },
+                { s: "🐇", t: "「屋根の上に怪物がいるぞ！逃げろ！」" },
+                { s: "👱🏻‍♀️", t: "「もうこれ以上、大きくならないで！」" }
+            ] 
+        },
+        { 
+            name: "イモムシの助言", symbol: "🐛", panels: ['🐛', '🌿', '🕸️', '🚬', '🪨', '🌲', '🍄'], 
+            startText: "巨大なキノコの上で水タバコを吹かすイモムシさん. お前はだぁれだ？", 
+            clearText: "キノコの秘密を教わったわ。", 
+            quotes: [
+                { s: "🐛", t: "「お前は...だぁれだ？」" },
+                { s: "👱🏻‍♀️", t: "「今朝の私なら言えたんですけど、今は...」" },
+                { s: "🍄", t: "「片方は背を伸ばし、もう片方は縮める。」" },
+                { s: "🚬", t: "（ぷかぷか...不思議な煙が立ち込める。）" },
+                { s: "🐛", t: "「気が短いのは感心せんな。」" },
+                { s: "🌲", t: "「首が伸びすぎて、蛇と間違われちゃうわ！」" },
+                { s: "🌿", t: "「ハトに突っつかれるなんて思わなかったわ。」" },
+                { s: "🕸️", t: "（森の奥深く、静かな時間が流れる...）" },
+                { s: "👱🏻‍♀️", t: "「せめて、元の大きさになりたいの。」" },
+                { s: "🐛", t: "「そのうち慣れるさ。」" }
+            ] 
+        },
+        { 
+            name: "公爵夫人の台所", symbol: "🍳", panels: ['🐖', '🥣', '🧂', '🍳', '👩‍🍳', '🐟', '😸'], 
+            startText: "コショウが舞い散る台所！赤ちゃんはブーブー鳴くし、料理人は怒っているわ。", 
+            clearText: "赤ちゃんが豚になって逃げちゃった！", 
+            quotes: [
+                { s: "🧂", t: "「ハクション！コショウが多すぎるわ！」" },
+                { s: "👩‍🍳", t: "「スープにコショウをぶち込むんだよ！」" },
+                { s: "😸", t: "「ニヤニヤ...笑わない猫はいるがね。」" },
+                { s: "🥣", t: "（お皿が飛んできた！危ない！）" },
+                { s: "🐖", t: "「ブーブー！...あれ、赤ちゃんじゃないの？」" },
+                { s: "🍳", t: "（フライパンが激しく音を立てている。）" },
+                { s: "😸", t: "「チェシャ猫だ。君も僕もイカれてるのさ。」" },
+                { s: "🐟", t: "「女王様からの招待状を持ってきました。」" },
+                { s: "👱🏻‍♀️", t: "「消える時に、ニヤニヤだけ残るなんて！」" },
+                { s: "😸", t: "「あっちへ行けば帽子屋、こっちへ行けば三月ウサギだ。」" }
+            ] 
+        },
+        { 
+            name: "狂ったお茶会", symbol: "🎩", panels: ['🎩', '☕', '🫖', '🍪', '🐭', '🕒', '🐇'], 
+            startText: "「席はないぞ！」三月ウサギと帽子屋の狂ったお茶会です。", 
+            clearText: "なんて失礼なお茶会！もう二度と来るものですか！", 
+            quotes: [
+                { s: "🎩", t: "「カラスと書き物机が似ているのはなぜだ？」" },
+                { s: "🐇", t: "「バターで時計を直そうとしたのかい？」" },
+                { s: "🐭", t: "「むにゃむにゃ...糖蜜の池があったんだよ。」" },
+                { s: "☕", t: "「紅茶のおかわりはどうだい？まだ飲んでないけど。」" },
+                { s: "🕒", t: "「時間は怒らせると、味方してくれないよ。」" },
+                { s: "🎩", t: "「今日は何日だ？僕の時計は年を刻まない。」" },
+                { s: "👱🏻‍♀️", t: "「なぞなぞの答えを教えてちょうだい！」" },
+                { s: "🫖", t: "（ヤマネをティーポットに詰め込んでいる！）" },
+                { s: "🐇", t: "「ワインはあるけど、一本もないよ。」" },
+                { s: "👱🏻‍♀️", t: "「こんなにめちゃくちゃなお茶会、初めてだわ。」" }
+            ] 
+        },
+        { 
+            name: "女王のバラの庭", symbol: "🌹", panels: ['🌹', '🤍', '🖌️', '♠️', '♣️', '💎', '👑'], 
+            startText: "トランプの兵隊さんたちが、白いバラを赤く塗っています。", 
+            clearText: "あ、女王様がいらっしゃったわ！", 
+            quotes: [
+                { s: "♠️", t: "「間違えて白を植えたら首をはねられちまう！」" },
+                { s: "🖌️", t: "「急げ！女王様が来る前に赤く塗るんだ！」" },
+                { s: "🌹", t: "（ペンキがしたたる、真っ赤なバラ...）" },
+                { s: "🤍", t: "「まだ白いバラが残っているぞ、大変だ！」" },
+                { s: "♣️", t: "「アリス、君も手伝ってくれるかい？」" },
+                { s: "👑", t: "「道を開けろ！女王様のお通りだ！」" },
+                { s: "👱🏻‍♀️", t: "「トランプの兵隊さんが庭仕事をしてるわ。」" },
+                { s: "💎", t: "（きらきら光る王冠の飾り...）" },
+                { s: "♠️", t: "「誰のせいだ？二番か？五番か？」" },
+                { s: "👑", t: "「バラは赤くなければならないわ！」" }
+            ] 
+        },
+        { 
+            name: "女王のクロケー場", symbol: "♥️", panels: ['♥️', '🦩', '🦔', '👑', '🏰', '🚩', '⚔️'], 
+            startText: "理不尽なクロケー大会。フラミンゴがマレットで、ハリネズミがボールよ！", 
+            clearText: "アリスも逃げ出さなきゃ！", 
+            quotes: [
+                { s: "♥️", t: "「あいつの首をはねろ！」" },
+                { s: "🦩", t: "（フラミンゴが首を曲げてこっちを見ている。）" },
+                { s: "🦔", t: "「丸まって転がるのは疲れるよ。」" },
+                { s: "👱🏻‍♀️", t: "「フラミンゴが真っ直ぐになってくれないわ。」" },
+                { s: "⚔️", t: "（女王の命令で兵隊が走り回っている。）" },
+                { s: "🏰", t: "「どこへ行っても女王の叫び声が聞こえるわ。」" },
+                { s: "🚩", t: "（クロケーのゲートは兵隊が四つん這いになってるのね。）" },
+                { s: "♥️", t: "「処刑よ！全員処刑よ！」" },
+                { s: "👱🏻‍♀️", t: "「ルールなんて、一つもないみたい！」" },
+                { s: "🦔", t: "（今だ、あっちへ逃げよう！）" }
+            ] 
+        },
+        { 
+            name: "最後の裁判と目覚め", symbol: "⚖️", panels: ['🥧', '👱🏻‍♀️', '📜', '🎺', '🃏', '🎩', '⚖️'], 
+            startText: "裁判が始まったけれど、みんなただのトランプだわ！", 
+            clearText: "「アリス…アリス…！", 
+            quotes: [
+                { s: "⚖️", t: "「判決が先だ、証言は後だ！」" },
+                { s: "📜", t: "「パイを盗んだのはだれだ？」" },
+                { s: "🎺", t: "（ファンファーレが鳴り響く！）" },
+                { s: "🃏", t: "「我々はただのトランプ、風に吹かれれば飛んでいく。」" },
+                { s: "🥧", t: "（美味しそうなパイ...誰が食べたのかしら？）" },
+                { s: "👱🏻‍♀️", t: "「そんなの、でたらめだわ！」" },
+                { s: "👱🏻‍♀️", t: "「私はもう、元の大きさに戻ったのよ！」" },
+                { s: "🃏", t: "「捕まえろ！アリスを捕まえるんだ！」" },
+                { s: "👱🏻‍♀️", t: "「あんたたちなんて、ただのトランプの束じゃない！」" },
+                { s: "🌸", t: "「…リス、アリス…」" }
+            ] 
+        }
+    ];
+
+    let currentStage = 0, timeLeft = 60, score = 0, hintCount = 3, removedTotal = 0, isGameFinished = false, isProcessing = false;
+    let dragStart = null, gameInterval = null, quoteInterval = null, typingTimer = null, fullText = "", missions = {}, board = []; 
+    let preservedGifts = [];
+    const GIFT_THRESHOLD = 30;
+
+    const storyOverlay = document.getElementById('story-overlay'), mainBtn = document.getElementById('main-action-btn'), retryBtn = document.getElementById('retry-btn'), storyText = document.getElementById('story-text'), instructionText = document.getElementById('instruction-text'), gameScreen = document.getElementById('game-screen'), boardEl = document.getElementById('board'), timerBar = document.getElementById('timer-bar'), timeText = document.getElementById('time-left-val'), scoreText = document.getElementById('score-num'), storyIcon = document.getElementById('story-icon'), storyTitle = document.getElementById('story-title'), shuffleNotice = document.getElementById('shuffle-notice');
+    const whiteOut = document.getElementById('white-out');
+
+    window.onload = () => {
+        updateBackground();
+        showTitleScreen();
+        mainBtn.onclick = onMainButtonClick;
+        retryBtn.onclick = onRetryButtonClick;
+        document.getElementById('hint-btn').onclick = useHint;
+
+        boardEl.addEventListener('mousedown', onStart);
+        boardEl.addEventListener('touchstart', (e) => { e.preventDefault(); onStart(e.touches[0]); }, {passive: false});
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchmove', (e) => { if (storyOverlay.style.display !== 'flex') onMove(e.touches[0]); }, {passive: false});
+        window.addEventListener('mouseup', onEnd);
+        window.addEventListener('touchend', onEnd);
+    };
+
+    function updateBackground() {
+        const colors = BG_TIME_COLORS[currentStage] || BG_TIME_COLORS[0];
+        document.body.style.setProperty('--bg-top', colors.top);
+        document.body.style.setProperty('--bg-bottom', colors.bottom);
+    }
+
+    function showTitleScreen() {
+        gameScreen.style.visibility = 'hidden';
+        storyOverlay.style.display = 'flex';
+        storyTitle.innerText = "不思議の国のアリス";
+        storyText.innerText = "〜3マッチパズルゲーム〜";
+        storyIcon.innerText = "🍄";
+        instructionText.innerHTML = "パネルをスライドして物語のアイテムを集めましょう。<br>ギフトパネル🎁は、盤面の1種類を全て消去します！";
+        mainBtn.innerText = "ゲームを始める";
+        retryBtn.style.display = 'none';
+        fullText = "〜物語のパズル〜";
+        preservedGifts = []; 
+    }
+
+    function createConfetti() {
+        const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4caf50', '#8bc34a', '#cddc39', '#ffeb3b', '#ffc107', '#ff9800', '#ff5722'];
+        const symbols = ['♥️', '♠️', '♦️', '♣️', '✨', '🌸', '⭐'];
+        for (let i = 0; i < 40; i++) {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.innerText = symbols[Math.floor(Math.random() * symbols.length)];
+            confetti.style.left = Math.random() * 100 + 'vw';
+            confetti.style.color = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.fontSize = (Math.random() * 1.5 + 1) + 'rem';
+            const duration = Math.random() * 2 + 2;
+            confetti.style.animationDuration = duration + 's';
+            confetti.style.animationDelay = Math.random() * 2 + 's';
+            document.body.appendChild(confetti);
+            setTimeout(() => confetti.remove(), (duration + 2) * 1000);
+        }
+    }
+
+    function spawnBalloons() {
+        const balloonEmojis = ['🎈', '🌼', '✨'];
+        for (let i = 0; i < 8; i++) {
+            const b = document.createElement('div');
+            b.className = 'balloon';
+            b.innerText = balloonEmojis[Math.floor(Math.random() * balloonEmojis.length)];
+            b.style.left = Math.random() * 90 + 5 + 'vw';
+            const duration = Math.random() * 2 + 3;
+            b.style.animationDuration = duration + 's';
+            document.body.appendChild(b);
+            setTimeout(() => b.remove(), (duration + 1) * 1000);
+        }
+    }
+
+    // 10ステージクリア時の目覚め演出
+    async function playAwakeningEffect() {
+        // 1. ホワイトアウト開始
+        whiteOut.style.opacity = "1";
+        await new Promise(r => setTimeout(r, 2000));
+        
+        // 2. 背景を黄金の昼下がりに戻す
+        // currentStageは更新せず、見た目だけ戻す
+        document.body.style.setProperty('--bg-top', BG_TIME_COLORS[0].top);
+        document.body.style.setProperty('--bg-bottom', BG_TIME_COLORS[0].bottom);
+        
+        // 3. ホワイトアウト解除して「目覚め」テキストを表示
+        whiteOut.style.opacity = "0";
+        storyOverlay.style.display = 'flex';
+        gameScreen.style.visibility = 'hidden';
+        
+        storyTitle.innerText = "The Awakening";
+        storyIcon.innerText = "☀️";
+        mainBtn.innerText = "目を覚ます"; // ここでタップを促す
+        
+        const awakeningMessage = "「アリス、起きなさいな」\n\nお姉さんの声が聞こえます。目を開けると、そこはいつもの黄金色の昼下がり。ひざの上で眠っていたアリスは、顔にかかった枯葉を払いのけました。\n\n「ああ、お姉さま。私、とっても不思議な夢を見ていたの！」";
+        fullText = awakeningMessage;
+        typeEffect(fullText);
+    }
+
+    function setupOverlay(isClear) {
+        gameScreen.style.visibility = 'hidden';
+        storyOverlay.style.display = 'flex';
+        clearInterval(quoteInterval);
+        const stageData = STAGES[currentStage];
+        retryBtn.style.display = 'none';
+        instructionText.innerHTML = "";
+
+        if (isClear) {
+            savePreservedGifts();
+            if (currentStage === STAGES.length - 1) {
+                // 10ステージクリア時はまず目覚め演出へ
+                playAwakeningEffect();
+                return;
+            } else {
+                createConfetti();
+                storyTitle.innerText = "Stage Clear!";
+                storyIcon.innerText = "✨";
+                mainBtn.innerText = "次のステージへ";
+                fullText = stageData.clearText;
+            }
+        } else if (timeLeft <= 0) {
+            storyTitle.innerText = "Game Over";
+            storyIcon.innerText = "🥀";
+            fullText = "アリスは迷子になってしまったようです…。";
+            mainBtn.innerText = "タイトルへ戻る";
+            retryBtn.style.display = 'block';
+        } else {
+            storyTitle.innerText = `Stage ${currentStage + 1}`;
+            storyIcon.innerText = stageData.symbol;
+            fullText = stageData.startText;
+            mainBtn.innerText = "物語を始める";
+        }
+        typeEffect(fullText);
+    }
+
+    function savePreservedGifts() {
+        preservedGifts = [];
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (board[r][c] === '🎁') {
+                    preservedGifts.push({ r, c });
+                }
+            }
+        }
+    }
+
+    function typeEffect(text) {
+        clearInterval(typingTimer);
+        storyText.innerText = "";
+        let i = 0;
+        typingTimer = setInterval(() => {
+            if (i < text.length) { storyText.innerText += text.charAt(i); i++; }
+            else { clearInterval(typingTimer); }
+        }, 40);
+    }
+
+    function onMainButtonClick() {
+        if (storyText.innerText.length < fullText.length) {
+            clearInterval(typingTimer); storyText.innerText = fullText; return;
+        }
+
+        const btnText = mainBtn.innerText;
+        
+        if (btnText === "目を覚ます") {
+            // 目覚め演出の後にリザルト（クリア画面）を出す
+            createConfetti();
+            storyTitle.åinnerText = "Game Clear!";
+            storyIcon.innerText = "📖";
+            mainBtn.innerText = "最初から遊ぶ";
+            const epilogue = "アリスは立ち上がり、黄金色の夕暮れの中を、お茶の時間へと走っていきました。不思議な夢の記憶を、胸にそっと抱きしめて。\n\n――完――\n \n\n最終スコア: " + score;
+            fullText = epilogue;
+            typeEffect(fullText);
+            return;
+        }
+
+        if (btnText === "次のステージへ") {
+            currentStage++; updateBackground(); timeLeft = 60; isGameFinished = false; setupOverlay(false);
+        } else if (btnText === "タイトルへ戻る" || btnText === "最初から遊ぶ") {
+            currentStage = 0; timeLeft = 60; score = 0; scoreText.innerText = "0"; 
+            isGameFinished = false;
+            updateBackground(); showTitleScreen();
+        } else if (btnText === "物語を始める" || btnText === "ゲームを始める") {
+            startGame();
+        }
+    }
+
+    function onRetryButtonClick() {
+        timeLeft = 60; score = 0; scoreText.innerText = "0"; startGame();
+    }
+
+    function startGame() {
+        storyOverlay.style.display = 'none';
+        gameScreen.style.visibility = 'visible';
+        hintCount = 3; removedTotal = 0; isGameFinished = false;
+        updateHintBtn(); initMissions(); initBoard(); startTimer(); startQuotes();
+    }
+
+    function startQuotes() {
+        updateQuote();
+        clearInterval(quoteInterval);
+        quoteInterval = setInterval(updateQuote, 4000);
+    }
+
+    function updateQuote(overrideText = null) {
+        const quotes = STAGES[currentStage].quotes;
+        if (!quotes || quotes.length === 0) return;
+        const q = quotes[Math.floor(Math.random() * quotes.length)];
+        document.getElementById('speaker-emoji').innerText = overrideText ? "🪄" : q.s;
+        document.getElementById('quote-text').innerText = overrideText || q.t;
+    }
+
+    function startTimer() {
+        clearInterval(gameInterval);
+        gameInterval = setInterval(() => {
+            if (storyOverlay.style.display === 'flex') return;
+            timeLeft -= 0.1;
+            if (timeLeft <= 0) { timeLeft = 0; gameOver(); }
+            updateTimerUI();
+        }, 100);
+    }
+
+    function updateTimerUI() {
+        const p = (timeLeft / 60) * 100;
+        timerBar.style.width = p + "%";
+        timeText.innerText = Math.ceil(timeLeft);
+    }
+
+    function getPanelColor(emoji) {
+        if (emoji === '🎁') return 'var(--gift-pink)';
+        const panels = STAGES[currentStage].panels;
+        const index = panels.indexOf(emoji);
+        return index !== -1 ? COLOR_PALETTE[index % COLOR_PALETTE.length] : '#fff';
+    }
+
+    function initMissions() {
+        const stage = STAGES[currentStage];
+        const list = document.getElementById('mission-list');
+        list.innerHTML = ''; missions = {};
+        
+        let targets = [];
+        if (currentStage === 9) {
+            targets = ['🥧', '👱🏻‍♀️', '📜'];
+        } else {
+            targets = [stage.panels[0], stage.panels[stage.panels.length-1]];
+        }
+
+        targets.forEach(emoji => {
+            missions[emoji] = 12;
+            const item = document.createElement('div');
+            item.className = 'mission-item';
+            item.id = 'mission-' + emoji;
+            item.style.backgroundColor = getPanelColor(emoji);
+            item.innerHTML = `<span>${emoji}</span>: <span class="m-count">${missions[emoji]}</span>`;
+            list.appendChild(item);
+        });
+        document.getElementById('stage-name').innerText = stage.name;
+        document.getElementById('stage-num-label').innerText = `Stage ${currentStage + 1}`;
+    }
+
+    function initBoard() {
+        const panels = STAGES[currentStage].panels;
+        boardEl.innerHTML = ''; board = [];
+        for (let r = 0; r < 8; r++) {
+            board[r] = [];
+            for (let c = 0; c < 8; c++) {
+                let p;
+                do { p = panels[Math.floor(Math.random() * panels.length)]; }
+                while ((r >= 2 && board[r-1][c] === p && board[r-2][c] === p) || (c >= 2 && board[r][c-1] === p && board[r][c-2] === p));
+                board[r][c] = p;
+            }
+        }
+        
+        if (preservedGifts.length > 0) {
+            preservedGifts.forEach(pos => {
+                if (pos.r < 8 && pos.c < 8) board[pos.r][pos.c] = '🎁';
+            });
+            fixInitialMatches();
+            preservedGifts = [];
+        }
+
+        render(true);
+        checkDeadlock();
+    }
+
+    function getTargetEmoji() {
+        const active = Object.entries(missions).filter(([_, count]) => count > 0);
+        return active.length === 1 ? active[0][0] : null;
+    }
+
+    function render(isFullInit = false) {
+        if (isFullInit) boardEl.innerHTML = '';
+        const targetEmoji = getTargetEmoji();
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                let t = document.getElementById(`tile-${r}-${c}`);
+                if (isFullInit && !t) {
+                    t = document.createElement('div'); t.id = `tile-${r}-${c}`;
+                    t.dataset.r = r; t.dataset.c = c; boardEl.appendChild(t);
+                }
+                const p = board[r][c];
+                if (!t) continue;
+                t.innerText = p || ""; t.className = 'tile';
+                t.style.backgroundColor = getPanelColor(p);
+                t.classList.remove('hint-highlight');
+                if(p === '🎁') t.classList.add('gift-panel');
+                if(targetEmoji && p === targetEmoji) t.classList.add('target-focus');
+                else t.classList.remove('target-focus');
+            }
+        }
+    }
+
+    function checkDeadlock() {
+        if (board.flat().includes('🎁')) return true;
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (c < 7 && checkPotentialMatch(r, c, r, c + 1)) return true;
+                if (r < 7 && checkPotentialMatch(r, c, r + 1, c)) return true;
+            }
+        }
+        performShuffle();
+        return false;
+    }
+
+    async function performShuffle() {
+        isProcessing = true;
+        shuffleNotice.style.display = 'block';
+        updateQuote("「あら、手詰まりだわ！パネルを入れ替えるわね。」");
+        await new Promise(res => setTimeout(res, 1200));
+        let allPanels = [];
+        let giftPositions = [];
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (board[r][c] === '🎁') giftPositions.push({r, c});
+                else allPanels.push(board[r][c]);
+            }
+        }
+        let isSafe = false;
+        let retryCount = 0;
+        while (!isSafe && retryCount < 100) {
+            retryCount++;
+            for (let i = allPanels.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [allPanels[i], allPanels[j]] = [allPanels[j], allPanels[i]];
+            }
+            let idx = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const isGiftPos = giftPositions.some(p => p.r === r && p.c === c);
+                    if (isGiftPos) board[r][c] = '🎁';
+                    else board[r][c] = allPanels[idx++];
+                }
+            }
+            fixInitialMatches();
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (c < 7 && checkPotentialMatch(r, c, r, c + 1)) { isSafe = true; break; }
+                    if (r < 7 && checkPotentialMatch(r, c, r + 1, c)) { isSafe = true; break; }
+                }
+                if (isSafe) break;
+            }
+            if (giftPositions.length > 0) isSafe = true;
+        }
+        render();
+        shuffleNotice.style.display = 'none';
+        isProcessing = false;
+        setTimeout(startQuotes, 2000);
+    }
+
+    function fixInitialMatches() {
+        const panels = STAGES[currentStage].panels;
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const p = board[r][c];
+                if (p === '🎁') continue;
+                if ((r >= 2 && board[r-1][c] === p && board[r-2][c] === p) || (c >= 2 && board[r][c-1] === p && board[r][c-2] === p)) {
+                    board[r][c] = panels.find(cp => cp !== p) || panels[0];
+                }
+            }
+        }
+    }
+
+    function onStart(e) {
+        if (isProcessing || isGameFinished) return;
+        const t = e.target.closest('.tile'); if (!t) return;
+        document.querySelectorAll('.tile.hint-highlight').forEach(el => el.classList.remove('hint-highlight'));
+        if (t.innerText === '🎁') { useGift(parseInt(t.dataset.r), parseInt(t.dataset.c)); return; }
+        dragStart = { r: parseInt(t.dataset.r), c: parseInt(t.dataset.c), x: e.clientX || e.pageX, y: e.clientY || e.pageY, el: t };
+        t.classList.add('selected');
+    }
+
+    async function useGift(r, c) {
+        isProcessing = true;
+        const currentTypes = [...new Set(board.flat())].filter(p => p && p !== '🎁');
+        if (currentTypes.length === 0) { isProcessing = false; return; }
+        const targetType = currentTypes[Math.floor(Math.random() * currentTypes.length)];
+        board[r][c] = null;
+        document.getElementById(`tile-${r}-${c}`).classList.add('eliminating');
+        for (let i = 0; i < 8; i++) {
+            for (let j = 0; j < 8; j++) {
+                if (board[i][j] === targetType) {
+                    if (missions[targetType] > 0) missions[targetType]--;
+                    score += 15; board[i][j] = null;
+                    document.getElementById(`tile-${i}-${j}`).classList.add('eliminating');
+                }
+            }
+        }
+        scoreText.innerText = score; updateMissionUI();
+        await new Promise(res => setTimeout(res, 400)); dropTiles(); render(); await processMatches();
+    }
+
+    function onMove(e) {
+        if (!dragStart || isProcessing || isGameFinished) return;
+        const dx = (e.clientX || e.pageX) - dragStart.x;
+        const dy = (e.clientY || e.pageY) - dragStart.y;
+        if (Math.abs(dx) > 25 || Math.abs(dy) > 25) {
+            let tr = dragStart.r, tc = dragStart.c;
+            if (Math.abs(dx) > Math.abs(dy)) tc += dx > 0 ? 1 : -1;
+            else tr += dy > 0 ? 1 : -1;
+            if (tr >= 0 && tr < 8 && tc >= 0 && tc < 8) {
+                const r1 = dragStart.r, c1 = dragStart.c;
+                dragStart.el.classList.remove('selected'); dragStart = null;
+                handleSwap(r1, c1, tr, tc);
+            }
+        }
+    }
+
+    function onEnd() { if (dragStart) { dragStart.el.classList.remove('selected'); dragStart = null; } }
+
+    async function handleSwap(r1, c1, r2, c2) {
+        isProcessing = true;
+        const p1 = board[r1][c1], p2 = board[r2][c2];
+        board[r1][c1] = p2; board[r2][c2] = p1; render();
+        const { groups } = findMatchGroups();
+        if (groups.length > 0) { await processMatches(); }
+        else { await new Promise(res => setTimeout(res, 200)); board[r1][c1] = p1; board[r2][c2] = p2; render(); isProcessing = false; }
+    }
+
+    function findMatchGroups() {
+        const horiz = Array.from({ length: 8 }, () => Array(8).fill(false));
+        const vert = Array.from({ length: 8 }, () => Array(8).fill(false));
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 6; c++) {
+                const p = board[r][c];
+                if (p && p !== '🎁' && p === board[r][c+1] && p === board[r][c+2]) horiz[r][c] = horiz[r][c+1] = horiz[r][c+2] = true;
+            }
+        }
+        for (let c = 0; c < 8; c++) {
+            for (let r = 0; r < 6; r++) {
+                const p = board[r][c];
+                if (p && p !== '🎁' && p === board[r+1][c] && p === board[r+2][c]) vert[r][c] = vert[r+1][c] = vert[r+2][c] = true;
+            }
+        }
+        const groups = []; const visited = new Set();
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if ((horiz[r][c] || vert[r][c]) && !visited.has(`${r}-${c}`)) {
+                    const group = [], q = [{r, c}], type = board[r][c];
+                    visited.add(`${r}-${c}`);
+                    while (q.length > 0) {
+                        const curr = q.shift(); group.push(curr);
+                        [{r:curr.r-1,c:curr.c},{r:curr.r+1,c:curr.c},{r:curr.r,c:curr.c-1},{r:curr.r,c:curr.c+1}].forEach(n => {
+                            if (n.r>=0 && n.r<8 && n.c>=0 && n.c<8 && !visited.has(`${n.r}-${n.c}`) && board[n.r][n.c]===type && (horiz[n.r][n.c] || vert[n.r][n.c])) {
+                                visited.add(`${n.r}-${n.c}`); q.push(n);
+                            }
+                        });
+                    }
+                    groups.push(group);
+                }
+            }
+        }
+        return { groups };
+    }
+
+    async function processMatches() {
+        if (isGameFinished) return;
+        let res = findMatchGroups();
+        while (res.groups.length > 0) {
+            res.groups.forEach(group => {
+                if (group.length >= 5) spawnBalloons();
+                group.forEach(pos => {
+                    const p = board[pos.r][pos.c];
+                    if (p) {
+                        if (missions[p] !== undefined && missions[p] > 0) missions[p]--;
+                        score += 10; removedTotal++;
+                        const el = document.getElementById(`tile-${pos.r}-${pos.c}`);
+                        if (el) el.classList.add('eliminating');
+                        board[pos.r][pos.c] = null;
+                    }
+                });
+            });
+            if (removedTotal >= GIFT_THRESHOLD) { removedTotal -= GIFT_THRESHOLD; spawnGift(); }
+            scoreText.innerText = score; updateMissionUI();
+            await new Promise(res => setTimeout(res, 350)); dropTiles(); render();
+            await new Promise(res => setTimeout(res, 200));
+            res = findMatchGroups();
+        }
+        checkClearStatus();
+        if (!isGameFinished) checkDeadlock();
+        isProcessing = false;
+    }
+
+    function checkClearStatus() {
+        if (!isGameFinished && Object.values(missions).every(v => v <= 0)) {
+            isGameFinished = true; clearInterval(gameInterval);
+            setTimeout(() => setupOverlay(true), 500);
+        }
+    }
+
+    function spawnGift() {
+        let r, c; do { r = Math.floor(Math.random() * 8); c = Math.floor(Math.random() * 8); } while (board[r][c] !== null);
+        board[r][c] = '🎁';
+    }
+
+    function dropTiles() {
+        const panels = STAGES[currentStage].panels;
+        for (let c = 0; c < 8; c++) {
+            let empty = 0;
+            for (let r = 7; r >= 0; r--) {
+                if (board[r][c] === null) empty++;
+                else if (empty > 0) { board[r+empty][c] = board[r][c]; board[r][c] = null; }
+            }
+            for (let r = 0; r < empty; r++) board[r][c] = panels[Math.floor(Math.random() * panels.length)];
+        }
+    }
+
+    function updateMissionUI() {
+        const targetEmoji = getTargetEmoji();
+        for (const emoji in missions) {
+            const el = document.getElementById('mission-' + emoji);
+            if (el) {
+                el.querySelector('.m-count').innerText = Math.max(0, missions[emoji]);
+                if (targetEmoji === emoji && missions[emoji] > 0) {
+                    el.classList.add('active-target');
+                    if (!el.querySelector('.last-badge')) {
+                        const badge = document.createElement('span'); badge.className = 'last-badge';
+                        badge.innerText = 'LAST!'; el.appendChild(badge);
+                    }
+                } else {
+                    el.classList.remove('active-target');
+                    const badge = el.querySelector('.last-badge'); if (badge) badge.remove();
+                }
+            }
+        }
+    }
+
+    function updateHintBtn() {
+        const b = document.getElementById('hint-btn');
+        b.innerText = `💡 ヒント (${hintCount})`; b.disabled = hintCount <= 0;
+    }
+
+    function useHint() {
+        if (hintCount <= 0 || isProcessing || isGameFinished) return;
+        document.querySelectorAll('.tile.hint-highlight').forEach(el => el.classList.remove('hint-highlight'));
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (c < 7 && checkPotentialMatch(r, c, r, c + 1)) { applyHintHighlight(r, c, r, c + 1); hintCount--; updateHintBtn(); return; }
+                if (r < 7 && checkPotentialMatch(r, c, r + 1, c)) { applyHintHighlight(r, c, r + 1, c); hintCount--; updateHintBtn(); return; }
+            }
+        }
+    }
+
+    function applyHintHighlight(r1, c1, r2, c2) {
+        const t1 = document.getElementById(`tile-${r1}-${c1}`), t2 = document.getElementById(`tile-${r2}-${c2}`);
+        if (t1) t1.classList.add('hint-highlight'); if (t2) t2.classList.add('hint-highlight');
+    }
+
+    function checkPotentialMatch(r1, c1, r2, c2) {
+        const p1 = board[r1][c1], p2 = board[r2][c2];
+        if (!p1 || !p2 || p1 === '🎁' || p2 === '🎁' || p1 === p2) return false;
+        board[r1][c1] = p2; board[r2][c2] = p1;
+        const { groups } = findMatchGroups();
+        board[r1][c1] = p1; board[r2][c2] = p2;
+        return groups.length > 0;
+    }
+
+    function gameOver() { clearInterval(gameInterval); clearInterval(quoteInterval); setupOverlay(false); }
+</script>
+
+</body>
+</html>
+
